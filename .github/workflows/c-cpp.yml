@@ -1,0 +1,65 @@
+name: C/C++ CI
+
+on:
+  push:
+    branches: [ "DALAYAR" ]
+  pull_request:
+    branches: [ "DALAYAR" ]
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: configure
+      run: ./configure
+    - name: make
+      run: make
+    - name: make check
+      run: make check
+    - name: make distcheck
+      run: make distcheck
+/* * Spot Welder for 18650 - Updated for Circuit 40.png
+ * Pin Setup: Zero-Cross (D2), Triac (D9), FootSwitch (D3), Pot (A0)
+ */
+
+const int zeroCrossPin = 2; // สัญญาณจาก H11AA1
+const int triacPin = 9;     // สัญญาณไป MOC3021
+const int potPin = A0;      // ตัวปรับเวลา
+const int buttonPin = 3;    // Foot Switch
+
+volatile bool zeroCrossed = false;
+
+void setup() {
+  pinMode(triacPin, OUTPUT);
+  pinMode(buttonPin, INPUT_PULLUP);
+  pinMode(zeroCrossPin, INPUT_PULLUP);
+  
+  // ใช้ Interrupt จับจังหวะไฟ AC ผ่าน 0V
+  attachInterrupt(digitalPinToInterrupt(zeroCrossPin), isr_zeroCross, FALLING);
+}
+
+void loop() {
+  // อ่านค่าเวลาเชื่อม (ปรับช่วงได้ตามต้องการ เช่น 10ms - 300ms)
+  int weldTime = map(analogRead(potPin), 0, 1023, 10, 300);
+
+  if (digitalRead(buttonPin) == LOW) { // เมื่อเหยียบสวิตช์เท้า
+    delay(50); // ป้องกันสัญญาณรบกวน (Debounce)
+    
+    // รอจังหวะ Zero-Cross ถัดไปเพื่อให้การยิง Pulse นิ่งที่สุด
+    zeroCrossed = false;
+    while (!zeroCrossed); 
+    
+    digitalWrite(triacPin, HIGH);
+    delay(weldTime);
+    digitalWrite(triacPin, LOW);
+    
+    while(digitalRead(buttonPin) == LOW); // รอจนกว่าจะปล่อยเท้า
+  }
+}
+
+void isr_zeroCross() {
+  zeroCrossed = true;
+}
